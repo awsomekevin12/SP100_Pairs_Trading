@@ -2,5 +2,4 @@
 .claude/
 __pycache__/
 .ipynb_checkpoints/
-data/
-*.parquet
+.scratch/top20_screens_cache.pkl

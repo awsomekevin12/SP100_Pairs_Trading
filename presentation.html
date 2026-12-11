@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="ledger">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Is Pairs Trading Dead? · Kevin Zhang &amp; Wissal Barday</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Source+Sans+3:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* === THEMES ===
+   presentation.html?theme=ledger | paper | navy   (ledger is the default).
+   Content slides use --bg/--ink/...; slides with class "dark" use the --d* set. */
+html[data-theme="ledger"] { --bg:#F5F3EE; --ink:#18213A; --muted:#566070; --line:#D2CDC2; --acc:#8F7442; --num:#1C2644; --figbg:transparent; }
+html[data-theme="paper"]  { --bg:#FFFFFF; --ink:#16203A; --muted:#5B6474; --line:#D9D5CC; --acc:#A8884A; --num:#1C2644; --figbg:transparent; }
+html[data-theme="navy"]   { --bg:#1C2644; --ink:#E2DCD0; --muted:#97A2B4; --line:#34446A; --acc:#C8A870; --num:#C8A870; --figbg:#F0ECE3; }
+:root { --dbg:#1C2644; --dink:#E2DCD0; --dmuted:#8A96A8; --dline:#34446A; --dacc:#C8A870; --stage-bg:#0e1428;
+        --serif:'Source Serif 4', Georgia, serif; --sans:'Source Sans 3', system-ui, sans-serif; --mono:'IBM Plex Mono', monospace; }
+* { box-sizing: border-box; }
+
+/* === FIXED 16:9 STAGE === */
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--stage-bg); }
+.deck-viewport { position: fixed; inset: 0; overflow: hidden; background: var(--stage-bg); }
+.deck-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; }
+.slide { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; visibility: hidden; opacity: 0; pointer-events: none; }
+.slide.active { visibility: visible; opacity: 1; pointer-events: auto; z-index: 1; }
+img { max-width: 100%; max-height: 100%; }
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { width: 1920px; height: auto; overflow: visible; }
+    .deck-viewport { position: static; overflow: visible; }
+    .deck-stage { position: static; width: auto; height: auto; transform: none !important; }
+    .slide { position: relative; visibility: visible !important; opacity: 1 !important; break-after: page; }
+    .slide:last-child { break-after: auto; }
+    .slide .body > * { animation: none !important; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; } }
+
+/* === SURFACES === */
+.slide { background: var(--bg); color: var(--ink); font-family: var(--sans); }
+.slide.dark { --bg:var(--dbg); --ink:var(--dink); --muted:var(--dmuted); --line:var(--dline); --acc:var(--dacc); --num:var(--dacc); }
+
+/* === CHROME AND FRAME === */
+.chrome { position: absolute; left: 120px; right: 120px; top: 54px; display: flex; justify-content: space-between;
+    padding-bottom: 18px; border-bottom: 1px solid var(--line);
+    font: 600 18px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.body { position: absolute; left: 120px; right: 120px; top: 130px; bottom: 70px; display: flex; flex-direction: column; }
+
+/* === TYPE === */
+h1, h2 { margin: 0; font-family: var(--serif); font-weight: 400; letter-spacing: -.01em; }
+h1 { font-size: 112px; line-height: 1.04; }
+h2 { font-size: 64px; line-height: 1.12; }
+em { font-family: var(--serif); font-style: italic; color: var(--acc); }
+
+/* === NUMBER TILES === */
+.stat { border-top: 1px solid var(--line); padding: 22px 0 26px; }
+.stat b { display: block; font: 600 72px/1 var(--serif); letter-spacing: -.02em; color: var(--num); white-space: nowrap; }
+.stat b i { font-size: .42em; font-style: normal; font-weight: 400; margin-left: 8px; }
+.stat p { margin: 12px 0 0; font-size: 25px; color: var(--muted); }
+.row { display: grid; gap: 48px; }
+
+/* === BIG CHART + NUMBER COLUMN === */
+.split { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 90px; align-items: center; min-height: 0; margin-top: 20px; }
+.fig { background: var(--figbg); }
+html[data-theme="navy"] .fig { padding: 24px; }
+.fig img { display: block; height: var(--h, 700px); width: auto; max-width: none; max-height: none; }
+.center { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+
+/* === PHOTOS === */
+.photos { display: grid; gap: 26px; margin-top: 50px; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: 600px; object-fit: cover; max-height: none; }
+figcaption { margin-top: 20px; font-size: 25px; color: var(--muted); }
+
+/* === COVER / END === */
+.cover .tw { position: absolute; left: 120px; bottom: 120px; width: 1360px; }
+.byline { margin-top: 64px; padding-top: 26px; border-top: 1px solid var(--acc); display: flex; gap: 28px; align-items: baseline; }
+.byline b { font: 400 32px var(--serif); }
+.byline span { font: 600 20px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* === INPUTS STRIP === */
+.inputs { display: grid; grid-template-columns: repeat(6, 1fr); border-top: 1px solid var(--line); padding-top: 22px; }
+.inputs b { display: block; font: 600 44px var(--serif); color: var(--num); }
+.inputs span { font: 600 18px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+
+/* === FORMULAS === */
+.formula { font: 400 60px/1.3 var(--serif); }
+.formula sub { font-size: .5em; }
+
+/* === BOXES: class diagram and trade flow === */
+.box { border: 1.5px solid var(--ink); padding: 24px 30px; font: 500 30px var(--mono); }
+.box span { display: block; margin-top: 6px; font: 400 23px var(--sans); color: var(--muted); }
+.box.ghost { border-style: dashed; border-color: var(--muted); color: var(--muted); }
+.uml { display: grid; grid-template-columns: repeat(4, 360px); gap: 32px; }
+.uml .box { font-size: 34px; padding: 28px 34px; }
+.uml .box span { font-size: 26px; }
+.uml .wide { grid-column: 1 / -1; }
+.vline { grid-column: 1 / -1; height: 44px; margin: -28px auto; border-left: 1.5px solid var(--muted); }
+.flow { display: flex; align-items: center; }
+.flow .box { width: 390px; flex: none; padding: 34px 38px; font: 400 44px var(--serif); }
+.flow .box span { font-size: 27px; line-height: 1.35; margin-top: 10px; }
+.link { flex: 1; position: relative; text-align: center; font: 400 27px var(--sans); color: var(--acc); padding-bottom: 16px; min-width: 240px; white-space: nowrap; }
+.link::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; border-top: 1.5px solid var(--acc); }
+.link::before { content: ""; position: absolute; right: 10px; bottom: -6px; border: 6px solid transparent; border-left: 10px solid var(--acc); border-right: 0; }
+
+/* === PHOTO-STYLE TITLE LINE (cover) === */
+.cover .sub { margin: 36px 0 0; font-size: 34px; color: var(--muted); }
+
+/* === ENTRANCE: one quiet fade-up === */
+@keyframes up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.slide.active .body > * { animation: up .6s cubic-bezier(.16, 1, .3, 1) both; }
+.slide.active .body > :nth-child(2) { animation-delay: .1s; }
+.slide.active .body > :nth-child(3) { animation-delay: .2s; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- 01 COVER -->
+<section class="slide dark cover">
+    <div class="tw body" style="top:auto;right:auto">
+        <h1>Is pairs trading <em>dead?</em></h1>
+        <p class="sub">Twenty years of US stocks, 21 backtests, one idea that held up</p>
+        <div class="byline"><b>Kevin Zhang &amp; Wissal Barday</b><span>Statistical arbitrage, 2006–2025</span></div>
+    </div>
+</section>
+
+<!-- 02 THE IDEA -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>02 / 17</span></div>
+    <div class="body">
+        <h2>Pepsi and Coke</h2>
+        <div class="center"><div class="fig" style="--h:640px"><img src="presentation-assets/charts/c02_pep_ko.png" alt="Pepsi and Coke prices 2015–2016 and their spread; long Pepsi and short Coke from the −2σ open to the close at 0"></div></div>
+    </div>
+</section>
+
+<!-- 03 METHOD -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>03 / 17</span></div>
+    <div class="body">
+        <h2>How we tested</h2>
+        <div class="center">
+            <div class="flow">
+                <div class="box">Formation<span>12 months: test every pair, freeze the fit</span></div>
+                <div class="link">best 20 pairs</div>
+                <div class="box">Trading<span>the next 6 months</span></div>
+                <div class="link">roll forward</div>
+                <div class="box">40 cohorts<span>2006 to 2025, no look-ahead</span></div>
+            </div>
+        </div>
+        <p style="margin:0 0 30px;font-size:25px;color:var(--muted)">Daily CRSP prices from WRDS, 2004–2025, with delisted and merged stocks kept in</p>
+        <div class="inputs">
+            <div><b>±2σ</b><span>Open</span></div>
+            <div><b>0</b><span>Close</span></div>
+            <div><b>±4σ</b><span>Stop</span></div>
+            <div><b>5bp</b><span>Cost per leg</span></div>
+            <div><b>1 day</b><span>Fill delay</span></div>
+            <div><b>p &lt; 0.05</b><span>Cointegration</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- 04 PICKING PAIRS -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>04 / 17</span></div>
+    <div class="body">
+        <h2>Which companies we pair</h2>
+        <div class="center">
+            <div class="flow" style="width:1640px">
+                <div class="box" style="width:340px;font-size:36px">Sector<span>Consumer Staples</span></div>
+                <div class="link" style="min-width:90px"></div>
+                <div class="box" style="width:340px;font-size:36px">Industry group<span>Food, Beverage &amp; Tobacco</span></div>
+                <div class="link" style="min-width:90px"></div>
+                <div class="box" style="width:340px;font-size:36px">Industry<span>Beverages</span></div>
+                <div class="link" style="min-width:90px"></div>
+                <div class="box" style="width:340px;font-size:36px;border-width:3px">Sub-industry<span>Soft Drinks: Pepsi, Coke</span></div>
+            </div>
+        </div>
+        <div class="row" style="grid-template-columns:1fr 1fr">
+            <div class="stat"><b>S&amp;P 100</b><p>The 100 largest US companies</p></div>
+            <div class="stat"><b>~90</b><p>Same-sub-industry pairs to test each half-year</p></div>
+        </div>
+    </div>
+</section>
+
+<!-- 05 ATTEMPT 1 -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>05 / 17</span></div>
+    <div class="body">
+        <h2>Attempt 1: S&amp;P 100 rivals</h2>
+        <div class="split">
+            <div class="fig" style="--h:620px"><img src="presentation-assets/charts/c04_sp100_bleed.png" alt="Growth of $1 for S&P 100 same-sub-industry pairs, 2006–2025, ending at −11%"></div>
+            <div>
+                <div class="stat"><b>−0.40</b><p>Sharpe ratio</p></div>
+                <div class="stat"><b>51%</b><p>Trades stopped out</p></div>
+                <div class="stat"><b>31%</b><p>Trades converged</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 06 WHERE THE LOSSES CAME FROM -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>06 / 17</span></div>
+    <div class="body">
+        <h2>Where the losses came from</h2>
+        <div class="center"><div class="fig" style="--h:620px"><img src="presentation-assets/charts/c05_subindustries.png" alt="20-year P&L by sub-industry: tech, pharma, media and aerospace rivals lost; oil, chemicals and health care equipment made money"></div></div>
+    </div>
+</section>
+
+<!-- 07 WHY RIVALS BREAK -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>07 / 17</span></div>
+    <div class="body">
+        <h2>Why rivals break</h2>
+        <div class="split">
+            <div class="fig" style="--h:620px"><img src="presentation-assets/charts/c06_aapl_dell.png" alt="Apple and Dell, July 2006 to December 2007: they moved together until the iPhone launch, then Apple doubled"></div>
+            <div>
+                <div class="stat"><b>23%</b><p>Tech and pharma pairs that flipped</p></div>
+                <div class="stat"><b>10%</b><p>Non-rival pairs that flipped</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 08 THREE IDEAS -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>08 / 17</span></div>
+    <div class="body">
+        <h2>Three ideas to fix it</h2>
+        <div class="center">
+            <div class="row" style="grid-template-columns:repeat(3,1fr);width:100%">
+                <div class="box" style="font:400 44px var(--serif);padding:38px 40px">Friendly groups<span style="font-size:27px;line-height:1.35;margin-top:14px">Keep the four sub-industries that made money: oil majors, oil producers, home improvement, hospital equipment</span></div>
+                <div class="box" style="font:400 44px var(--serif);padding:38px 40px">A deeper bench<span style="font-size:27px;line-height:1.35;margin-top:14px">The 20 biggest companies in each group, not only the ones in the S&amp;P 100</span></div>
+                <div class="box" style="font:400 44px var(--serif);padding:38px 40px">Across the chain<span style="font-size:27px;line-height:1.35;margin-top:14px">Pair companies that do business with each other, not companies that compete</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 09 THE ENERGY CHAIN -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>09 / 17</span></div>
+    <div class="body">
+        <h2>The energy chain</h2>
+        <div class="center">
+            <div class="flow" style="width:1640px">
+                <div class="box" style="width:430px">Services<span>SLB, Halliburton</span></div>
+                <div class="link" style="min-width:180px">drill for</div>
+                <div class="box" style="width:430px">Producers<span>EOG, ConocoPhillips, Hess</span></div>
+                <div class="link" style="min-width:180px">sell crude to</div>
+                <div class="box" style="width:430px">Refiners<span>Valero, Marathon, Phillips 66</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 10 21 BACKTESTS -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>10 / 17</span></div>
+    <div class="body">
+        <h2>21 backtests, three apparent winners</h2>
+        <div class="center"><div class="fig" style="--h:640px"><img src="presentation-assets/charts/c07_sweep.png" alt="Sharpe ratios of 11 representative variants from −0.40 to +0.39"></div></div>
+    </div>
+</section>
+
+<!-- 11 THE AUDIT -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>11 / 17</span></div>
+    <div class="body">
+        <h2>Two of them were <em>one stock</em></h2>
+        <div class="split">
+            <div class="fig" style="--h:620px"><img src="presentation-assets/charts/c08_nvcr_curve.png" alt="Friendly core-4 strategy with and without NovoCure (NVCR); without it the strategy loses money"></div>
+            <div>
+                <div class="stat"><b>+17%</b><p>Core-4, as reported</p></div>
+                <div class="stat"><b>−13%</b><p>Without NovoCure</p></div>
+                <div class="stat"><b>+21%</b><p>Energy, without its top stock</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 12 SLOT CAPS -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>12 / 17</span></div>
+    <div class="body">
+        <h2>Capping any one stock</h2>
+        <div class="center"><div class="fig" style="--h:620px"><img src="presentation-assets/charts/c10_caps.png" alt="Energy value chain with no cap and with max 5, 4 and 3 slots per stock, all above the S&P 100 baseline"></div></div>
+    </div>
+</section>
+
+<!-- 13 INSIDE THE WINNER -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>13 / 17</span></div>
+    <div class="body">
+        <h2>Inside the energy chain</h2>
+        <div class="split">
+            <div class="fig" style="--h:600px"><img src="presentation-assets/charts/c11_network.png" alt="20-year P&L of each link: services–refiners +20.4%, producers–refiners +13.7%, integrated–refiners +4.8%, integrated–producers +2.8%, services–integrated +2.4%, services–producers −4.4%"></div>
+            <div>
+                <div class="stat"><b>+21.8%</b><p>2006–2015</p></div>
+                <div class="stat"><b>+17.9%</b><p>2016–2025</p></div>
+                <div class="stat"><b>24 of 40</b><p>Half-years positive</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 14 ONE TRADE -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>14 / 17</span></div>
+    <div class="body">
+        <h2>Hess and Valero, March 2020</h2>
+        <div class="center"><div class="fig" style="--h:640px"><img src="presentation-assets/charts/c12_hes_vlo.png" alt="Hess and Valero prices 2019–2020 and their spread; two trades in spring 2020 made +8.2% and +20.5%"></div></div>
+    </div>
+</section>
+
+<!-- 15 CRASHES -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>15 / 17</span></div>
+    <div class="body">
+        <h2>Through three crashes</h2>
+        <div class="split">
+            <div class="fig" style="--h:620px"><img src="presentation-assets/charts/c13_drawdown.png" alt="Drawdowns 2006–2025: the S&P 500 fell up to 56%, the energy value chain at most 12%"></div>
+            <div>
+                <div class="stat"><b>−56%</b><p>S&amp;P 500, worst</p></div>
+                <div class="stat"><b>−12%</b><p>Energy chain, worst</p></div>
+                <div class="stat"><b>0.01</b><p>Beta to the market</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 16 STACKED ON SPY -->
+<section class="slide">
+    <div class="chrome"><span>Pairs trading</span><span>16 / 17</span></div>
+    <div class="body">
+        <h2>Added on top of SPY</h2>
+        <div class="split">
+            <div class="fig" style="--h:620px"><img src="presentation-assets/charts/c14_overlay.png" alt="Growth of $1 above cash: SPY alone, SPY plus 1x pairs, SPY plus 2.5x pairs"></div>
+            <div>
+                <div class="stat"><b>0.55</b><p>Sharpe, SPY alone</p></div>
+                <div class="stat"><b>0.62</b><p>With 1× pairs</p></div>
+                <div class="stat"><b>0.66</b><p>With 2.5× pairs</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 17 END -->
+<section class="slide dark cover">
+    <div class="tw body" style="top:auto;right:auto">
+        <h1>Questions</h1>
+        <div class="byline"><b>Kevin Zhang &amp; Wissal Barday</b><span>Statistical arbitrage, 2006–2025</span></div>
+    </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* Arrow keys, space, page up/down, wheel, swipe. presentation.html#7 opens on slide 7, ?theme=paper switches the look. */
+const theme = new URLSearchParams(location.search).get('theme');
+if (['ledger', 'paper', 'navy'].includes(theme)) document.documentElement.dataset.theme = theme;
+const slides = [...document.querySelectorAll('.slide')], stage = document.getElementById('deckStage');
+let cur = 0;
+const fit = () => { const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `translate(${(innerWidth - 1920 * k) / 2}px, ${(innerHeight - 1080 * k) / 2}px) scale(${k})`; };
+const show = n => { cur = Math.max(0, Math.min(n, slides.length - 1));
+    slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+    history.replaceState(null, '', location.search + '#' + (cur + 1)); };
+fit(); addEventListener('resize', fit);
+addEventListener('keydown', e => {
+    if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) show(cur + 1);
+    if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) show(cur - 1);
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+});
+let last = 0;
+addEventListener('wheel', e => { if (Date.now() - last < 600) return; last = Date.now(); show(cur + (e.deltaY > 0 ? 1 : -1)); }, { passive: true });
+let x0 = null;
+addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1)); });
+show((+location.hash.slice(1) || 1) - 1);
+</script>
+</body>
+</html>
