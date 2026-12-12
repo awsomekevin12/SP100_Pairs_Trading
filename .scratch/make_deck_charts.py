@@ -160,6 +160,22 @@ ax.set_xticks([])
 ax.set_xlim(-3.7, 3.3)
 save(f, "c05_subindustries")
 
+# Narrower 1150x680 version of c05 for .split slide layout
+f, ax = fig(1150, 680)
+clean(ax, grid=None)
+ax.spines["bottom"].set_visible(False)
+for yi, (name, v) in zip(y, items):
+    neg = v < 0
+    ax.barh(yi, v, color=BAD if neg else GOOD, height=0.62)
+    say(ax, 0.1 if neg else -0.1, yi, name, INK, 22, 400, ha="left" if neg else "right")
+    say(ax, v + (-0.08 if neg else 0.08), yi, minus(f"{v:+.1f}%"), BAD if neg else GOOD, 21, 600,
+        ha="right" if neg else "left")
+ax.axvline(0, color=INK, lw=1.2)
+ax.set_yticks([])
+ax.set_xticks([])
+ax.set_xlim(-3.8, 3.4)
+save(f, "c05_subindustries_split")
+
 # ---------------------------------------------------------------- 06 · AAPL vs DELL break
 w = px.loc["2006-07-03":"2007-12-31", ["AAPL", "DELL"]].dropna()
 f, ax = fig(1150, 680)
@@ -231,6 +247,26 @@ ax.set_ylim(0.84, 1.62)
 dollars(ax)
 years(ax)
 save(f, "c10_caps")
+
+# Narrower 1150x680 version of c10 for .split slide layout (emphasizing Max 5 as hero)
+f, ax = fig(1150, 680)
+clean(ax)
+ax.axhline(1, color=MUTED, lw=1)
+caps_split = [
+    ("en_m3", GOOD_3, 2.0, "-", "Max 3 (0.21)"),
+    ("en_m4", GOOD_4, 2.1, "-", "Max 4 (0.27)"),
+    ("en_m5", GOOD,   3.2, "-", "Max 5 (0.33)"),
+    ("en_unc", GOOD_5, 1.9, (0, (5, 3)), "No cap (0.39)"),
+]
+for k, col, lw, ls, lab in caps_split:
+    ax.plot(d, eq[k], color=col, lw=lw, ls=ls)
+    say(ax, end, eq[k].iloc[-1] + nudge[k], lab, GOOD_4 if k == "en_m3" else col, 21, 700 if k == "en_m5" else 600)
+ax.plot(d, eq["sp100"], color=BAD, lw=2, ls=(0, (4, 3)))
+say(ax, end, eq["sp100"].iloc[-1], minus("S&P 100 (-0.40)"), BAD, 21)
+ax.set_ylim(0.84, 1.62)
+dollars(ax)
+years(ax)
+save(f, "c10_caps_split")
 
 # ---------------------------------------------------------------- 11 · value-chain network (edge = 20-yr P&L)
 nodes = {"Services": (0.0, 1.0), "E&P": (0.0, -1.0), "Integrated": (1.25, 0.0), "Refining": (2.6, 0.0)}
@@ -312,5 +348,39 @@ ax.yaxis.set_minor_formatter(mticker.NullFormatter())
 years(ax)
 save(f, "c14_overlay")
 
+# Max-5 capped overlay on SPY
+f, ax = fig(1150, 680)
+clean(ax)
+for k, col, lw, lab in ((2.5, GOOD, 2.8, "+ 2.5× Max-5 pairs"), (1.0, GOOD_5, 2.3, "+ 1× Max-5 pairs"), (0.0, MUTED, 2.2, "SPY alone")):
+    e = (1 + s["spy"] + k * s["en_m5"]).cumprod()
+    ax.plot(d, e, color=col, lw=lw)
+    nudge_y = 1.07 if k == 2.5 else (0.98 if k == 1.0 else 0.89)
+    say(ax, end, e.iloc[-1] * nudge_y, lab, col, 22)
+ax.set_yscale("log")
+ax.set_yticks([0.5, 1, 2, 4, 8])
+ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"${v:g}"))
+ax.yaxis.set_minor_formatter(mticker.NullFormatter())
+years(ax)
+save(f, "c14_overlay_m5")
+
 # Leftover from the previous version of the deck
 (OUT / "c08_audit_dumbbell.png").unlink(missing_ok=True)
+
+# Inline all referenced chart PNGs as base64 data URIs in presentation.html so it runs standalone
+import base64
+import re
+
+html_path = ROOT / "presentation.html"
+if html_path.exists():
+    html_text = html_path.read_text(encoding="utf-8")
+
+    def _embed_rel(rel: str) -> str:
+        b64 = base64.b64encode((ROOT / rel).read_bytes()).decode("ascii")
+        return f'data-chart="{rel}" src="data:image/png;base64,{b64}"'
+
+    pattern = re.compile(
+        r'(?:data-chart="(presentation-assets/charts/[^"]+)"\s+src="data:image/png;base64,[^"]+"|src="(presentation-assets/charts/[^"]+)")'
+    )
+    new_html, n_sub = pattern.subn(lambda m: _embed_rel(m.group(1) or m.group(2)), html_text)
+    html_path.write_text(new_html, encoding="utf-8")
+    print(f"inlined {n_sub} standalone charts into presentation.html")
