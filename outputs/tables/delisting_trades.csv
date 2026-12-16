@@ -1,0 +1,3 @@
+period_id,slot_id,ticker_a,permno_a,ticker_b,permno_b,delisted_leg,delisted_permno,direction,entry_date,exit_date,holding_days,delactiontype,delreasontype,delpaymenttype,exit_day_ret_a,exit_day_ret_b,r_trade,pnl_port
+2010H1,7,XTO,79212,DVN,87137,A,79212,-1,2010-03-17,2010-06-28,71,MER,UNAV,STK,-0.007366,-0.011626,0.052440659992267324,0.002609260275391237
+2015H1,19,MRK,22752,AGN,75646,B,75646,1,2015-03-09,2015-03-17,6,MER,UNAV,CST,-0.01138,0.009391,-0.011272800832960339,-0.0005551938256668936
